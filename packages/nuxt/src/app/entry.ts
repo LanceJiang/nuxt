@@ -93,6 +93,7 @@ if (import.meta.client) {
     try {
       await nuxt.hooks.callHook('app:created', vueApp)
       await nuxt.hooks.callHook('app:beforeMount', vueApp)
+      // 关键：mount 触发水合
       vueApp.mount(vueAppRootContainer)
       await nuxt.hooks.callHook('app:mounted', vueApp)
       await nextTick()

@@ -143,6 +143,7 @@ export default defineNuxtPlugin<{ route: Route, router: Router }>({
         Object.assign(route, to)
         if (import.meta.client) {
           window.history[replace ? 'replaceState' : 'pushState']({}, '', joinURL(baseURL, to.fullPath))
+          // 水合阶段不执行某些逻辑
           if (!nuxtApp.isHydrating) {
             // Clear any existing errors
             await nuxtApp.runWithContext(clearError)
@@ -240,6 +241,7 @@ export default defineNuxtPlugin<{ route: Route, router: Router }>({
     nuxtApp.hooks.hookOnce('app:created', async () => {
       router.beforeEach(async (to, from) => {
         to.meta = reactive(to.meta || {})
+        // 水合阶段使用服务端渲染的 layout
         if (nuxtApp.isHydrating && initialLayout && !isReadonly(to.meta.layout)) {
           to.meta.layout = initialLayout
           to.meta.layoutProps = initialLayoutProps

@@ -291,6 +291,7 @@ export function createNuxtApp (options: CreateOptions): NuxtApp {
       }
       return callWithNuxt(nuxtApp, fn)
     },
+    // 关键：根据环境设置初始值
     isHydrating: import.meta.client,
     deferHydration () {
       if (!nuxtApp.isHydrating) { return () => {} }
@@ -304,8 +305,9 @@ export function createNuxtApp (options: CreateOptions): NuxtApp {
         called = true
         hydratingCount--
 
+        // 关键：当 hydratingCount 减为 0 时，结束水合
         if (hydratingCount === 0) {
-          nuxtApp.isHydrating = false
+          nuxtApp.isHydrating = false // 设置为 false
           return nuxtApp.callHook('app:suspense:resolve')
         }
       }
@@ -402,6 +404,8 @@ export function createNuxtApp (options: CreateOptions): NuxtApp {
   const runtimeConfig = import.meta.server ? options.ssrContext!.runtimeConfig : nuxtApp.payload.config!
   nuxtApp.provide('config', import.meta.client && import.meta.dev ? wrappedConfig(runtimeConfig) : runtimeConfig)
 
+  console.log('[createNuxtApp] isHydrating:', nuxtApp.isHydrating)
+  console.log('[createNuxtApp] environment:', import.meta.client ? 'client' : 'server')
   return nuxtApp
 }
 

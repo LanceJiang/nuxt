@@ -30,7 +30,7 @@ const postTemplates = new Set([
 ])
 
 export async function generateApp (nuxt: Nuxt, app: NuxtApp, options: { filter?: (template: ResolvedNuxtTemplate<any>) => boolean } = {}) {
-  // Resolve app
+  // Resolve app // 1. 解析应用组件
   await resolveApp(nuxt, app)
 
   // User templates from options.build.templates
@@ -39,7 +39,7 @@ export async function generateApp (nuxt: Nuxt, app: NuxtApp, options: { filter?:
   // Extend templates with hook
   await nuxt.callHook('app:templates', app)
 
-  // Normalize templates
+  // Normalize templates // 2. 收集所有模板
   app.templates = app.templates.map(tmpl => normalizeTemplate(tmpl, nuxt.options.buildDir))
 
   // compile plugins first as they are needed within the nuxt.vfs
@@ -48,7 +48,7 @@ export async function generateApp (nuxt: Nuxt, app: NuxtApp, options: { filter?:
     pre: [],
     post: [],
   }
-
+  // 3. 编译模板
   for (const template of app.templates as Array<ResolvedNuxtTemplate<any>>) {
     if (options.filter && !options.filter(template)) { continue }
     const key = template.filename && postTemplates.has(template.filename) ? 'post' : 'pre'
@@ -74,8 +74,10 @@ export async function generateApp (nuxt: Nuxt, app: NuxtApp, options: { filter?:
 
     template.modified = oldContents !== contents
     if (template.modified) {
+      // 4. 存储到虚拟文件系统
       nuxt.vfs[fullPath] = contents
 
+      // 5. 创建别名
       const aliasPath = '#build/' + template.filename
       nuxt.vfs[aliasPath] = contents
 
@@ -94,6 +96,7 @@ export async function generateApp (nuxt: Nuxt, app: NuxtApp, options: { filter?:
       logger.info(`Compiled \`${template.filename}\` in ${setupTime}ms`)
     }
 
+    // 6. 写入磁盘（如果需要）
     if (template.modified && template.write) {
       dirs.add(dirname(fullPath))
       writes.push(() => writeFileSync(fullPath, contents, 'utf8'))

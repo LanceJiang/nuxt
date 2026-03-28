@@ -220,6 +220,7 @@ export function useAsyncData<
   // Apply defaults
   options.server ??= true
   options.default ??= getDefault as () => DefaultT
+  // 设置默认缓存策略
   options.getCachedData ??= getDefaultCachedData
 
   options.lazy ??= false
@@ -260,8 +261,10 @@ export function useAsyncData<
   function createInitialFetch () {
     const initialFetchOptions: AsyncDataExecuteOptions = { cause: 'initial', dedupe: options.dedupe }
     if (!nuxtApp._asyncData[key.value]?._init) {
+      // 获取缓存数据
       initialFetchOptions.cachedData = options.getCachedData!(key.value, nuxtApp, { cause: 'initial' })
-      nuxtApp._asyncData[key.value] = createAsyncData(nuxtApp, key.value, _handler, options, initialFetchOptions.cachedData)
+      // 创建 asyncData 实例{ execute, data, ... }，传入缓存数据
+      nuxtApp._asyncData[key.value] = createAsyncData(nuxtApp, key.value, _handler, options, initialFetchOptions.cachedData/* initialFetchOptions.cachedData:缓存数据 */)
     }
     return () => nuxtApp._asyncData[key.value]!.execute(initialFetchOptions)
   }
@@ -661,14 +664,16 @@ function createAsyncData<
       }
 
   const _ref = options.deep ? ref : shallowRef
-  const hasCachedData = initialCachedData !== undefined
+  const hasCachedData = initialCachedData !== undefined // 判断是否有缓存
   const unsubRefreshAsyncData = nuxtApp.hook('app:data:refresh', async (keys) => {
     if (!keys || keys.includes(key)) {
       await asyncData.execute({ cause: 'refresh:hook' })
     }
   })
   const asyncData: CreatedAsyncData<ResT, NuxtErrorDataT, DataT, DefaultT> = {
+    // 如果有缓存数据，直接使用；否则使用默认值
     data: _ref(hasCachedData ? initialCachedData : options.default!()) as any,
+    // 有缓存数据时，pending 为 false
     pending: pendingWhenIdle ? shallowRef(!hasCachedData) : computed(() => asyncData.status.value === 'pending'),
     error: toRef(nuxtApp.payload._errors, key) as any,
     status: shallowRef('idle'),
@@ -686,13 +691,15 @@ function createAsyncData<
         }
       }
       // Avoid fetching same key that is already fetched
+      // 关键：检查缓存数据
       if (granularCachedData || opts.cause === 'initial' || nuxtApp.isHydrating) {
         const cachedData = 'cachedData' in opts ? opts.cachedData : options.getCachedData!(key, nuxtApp, { cause: opts.cause ?? 'refresh:manual' })
         if (cachedData !== undefined) {
+          // 找到缓存数据！直接使用，不发起请求
           nuxtApp.payload.data[key] = asyncData.data.value = cachedData as DataT
           asyncData.error.value = undefined
           asyncData.status.value = 'success'
-          return Promise.resolve(cachedData)
+          return Promise.resolve(cachedData) // 直接返回缓存数据
         }
       }
       if (pendingWhenIdle) {
@@ -702,6 +709,7 @@ function createAsyncData<
         asyncData._abortController.abort(new DOMException('AsyncData request cancelled by deduplication', 'AbortError'))
       }
       asyncData._abortController = new AbortController()
+      // 没有缓存数据，执行 handler 获取数据
       asyncData.status.value = 'pending'
       const cleanupController = new AbortController()
       const promise: Promise<ResT | void> = new Promise<ResT>(
@@ -806,10 +814,12 @@ function createAsyncData<
 // Used to get default values
 const getDefault = () => undefined
 const getDefaultCachedData: AsyncDataOptions<any>['getCachedData'] = (key, nuxtApp, ctx) => {
+  // 水合阶段，从 payload.data 读取服务端数据
   if (nuxtApp.isHydrating) {
     return nuxtApp.payload.data[key]
   }
 
+  // 非水合阶段，从静态数据读取（用于预渲染页面）
   if (ctx.cause !== 'refresh:manual' && ctx.cause !== 'refresh:hook') {
     return nuxtApp.static.data[key]
   }
